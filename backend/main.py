@@ -1,11 +1,12 @@
 
 from typing import Literal
 from pathlib import Path
+
 from pydantic import BaseModel, Field
-from services.s3_storage import upload_report
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+
+from services.s3_storage import upload_report
 
 from services.impact_analyzer import (
     analyze_failure,
@@ -40,12 +41,17 @@ app = FastAPI(
 )
 
 
+# --------------------------------------------------
+# CORS CONFIGURATION
+# --------------------------------------------------
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173"
     ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"]
@@ -60,8 +66,11 @@ class ReportUploadRequest(BaseModel):
     filename: str = Field(min_length=1, max_length=150)
     content_type: str
     content: str = Field(max_length=5_000_000)
+
+
 class SimulationRequest(BaseModel):
     action_ids: list[str] = Field(min_length=1)
+
 
 class MultiFailureRequest(BaseModel):
     failed_ids: list[str] = Field(min_length=2)
@@ -141,6 +150,7 @@ def get_infrastructure():
                 })
 
     raw_options = data.get("recovery_options", [])
+
     if isinstance(raw_options, list):
         recovery_options = {
             item["id"]: {
@@ -151,6 +161,7 @@ def get_infrastructure():
             for item in raw_options
             if isinstance(item, dict) and item.get("id")
         }
+
     elif isinstance(raw_options, dict):
         recovery_options = {
             action_id: {
@@ -161,6 +172,7 @@ def get_infrastructure():
             for action_id, item in raw_options.items()
             if isinstance(item, dict)
         }
+
     else:
         recovery_options = {}
 
@@ -259,7 +271,7 @@ def recovery_simulation(
 
 
 # --------------------------------------------------
-# PERSISTENT INCIDENT MANAGEMENT
+# INCIDENT MANAGEMENT
 # --------------------------------------------------
 
 @app.get("/incidents")
@@ -333,8 +345,16 @@ def remove_incident(incident_id: str):
         "message": "Incident deleted successfully.",
         "incident_id": incident_id
     }
+
+
+# --------------------------------------------------
+# REPORT STORAGE
+# --------------------------------------------------
+
 @app.post("/reports/upload")
-def upload_report_to_storage(request: ReportUploadRequest):
+def upload_report_to_storage(
+    request: ReportUploadRequest
+):
     filename = Path(request.filename).name
 
     if not filename.lower().endswith((".json", ".csv")):
@@ -362,6 +382,7 @@ def upload_report_to_storage(request: ReportUploadRequest):
             content=request.content,
             content_type=request.content_type
         )
+
     except Exception as exc:
         raise HTTPException(
             status_code=503,
