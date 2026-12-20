@@ -1,0 +1,233 @@
+{
+  "scenario": "Severe winter storm with prolonged regional electricity disruption",
+  "edge_semantics": "An edge from A to B means B depends on A. A dependent service remains operational when at least one provider in each required group is operational.",
+  "nodes": [
+    {
+      "id": "grid",
+      "name": "Electricity Grid",
+      "category": "energy",
+      "criticality": 10,
+      "description": "Regional electricity supply"
+    },
+    {
+      "id": "generator",
+      "name": "Backup Generator",
+      "category": "energy",
+      "criticality": 9,
+      "description": "Emergency generator with limited fuel reserve"
+    },
+    {
+      "id": "fuel",
+      "name": "Emergency Fuel Supply",
+      "category": "logistics",
+      "criticality": 8,
+      "description": "Fuel reserve for backup generators"
+    },
+    {
+      "id": "hospital",
+      "name": "Hospital",
+      "category": "healthcare",
+      "criticality": 10,
+      "description": "Hospital power and essential operations"
+    },
+    {
+      "id": "emergency",
+      "name": "Emergency Care",
+      "category": "healthcare",
+      "criticality": 10,
+      "description": "Emergency response and urgent care"
+    },
+    {
+      "id": "heating",
+      "name": "Residential Heating",
+      "category": "public_service",
+      "criticality": 8,
+      "description": "Heating for vulnerable residential areas"
+    },
+    {
+      "id": "medicine",
+      "name": "Medicine Cold Storage",
+      "category": "healthcare",
+      "criticality": 9,
+      "description": "Temperature-controlled medicine storage"
+    },
+    {
+      "id": "pharmacy",
+      "name": "Pharmacy Supply",
+      "category": "healthcare",
+      "criticality": 8,
+      "description": "Local medicine distribution"
+    },
+    {
+      "id": "food",
+      "name": "Food Cold Storage",
+      "category": "food_supply",
+      "criticality": 7,
+      "description": "Temperature-controlled food inventory"
+    },
+    {
+      "id": "water",
+      "name": "Water Treatment",
+      "category": "public_service",
+      "criticality": 9,
+      "description": "Water treatment and pumping"
+    },
+    {
+      "id": "comms",
+      "name": "Emergency Communications",
+      "category": "communications",
+      "criticality": 8,
+      "description": "Emergency communication network"
+    },
+    {
+      "id": "shelter",
+      "name": "Emergency Shelter",
+      "category": "public_service",
+      "criticality": 9,
+      "description": "Temporary shelter for displaced residents"
+    }
+  ],
+  "requirements": {
+    "generator": [
+      [
+        "fuel"
+      ]
+    ],
+    "hospital": [
+      [
+        "grid",
+        "generator"
+      ]
+    ],
+    "emergency": [
+      [
+        "hospital"
+      ],
+      [
+        "comms"
+      ]
+    ],
+    "heating": [
+      [
+        "grid"
+      ]
+    ],
+    "medicine": [
+      [
+        "grid"
+      ]
+    ],
+    "pharmacy": [
+      [
+        "medicine"
+      ]
+    ],
+    "food": [
+      [
+        "grid"
+      ]
+    ],
+    "water": [
+      [
+        "grid"
+      ]
+    ],
+    "comms": [
+      [
+        "grid",
+        "generator"
+      ]
+    ],
+    "shelter": [
+      [
+        "heating"
+      ],
+      [
+        "water"
+      ],
+      [
+        "comms"
+      ]
+    ]
+  },
+  "recovery_options": [
+    {
+      "id": "fuel_delivery",
+      "action": "Deliver emergency generator fuel",
+      "covers": [
+        "generator"
+      ],
+      "minutes": 35,
+      "cost_units": 28,
+      "reason": "Restore the backup generator by replenishing its fuel reserve."
+    },
+    {
+      "id": "mobile_power",
+      "action": "Deploy mobile power units",
+      "covers": [
+        "hospital",
+        "heating",
+        "medicine",
+        "food",
+        "water",
+        "comms"
+      ],
+      "minutes": 30,
+      "cost_units": 45,
+      "reason": "Provide temporary independent power to priority facilities."
+    },
+    {
+      "id": "medicine_transfer",
+      "action": "Transfer medicines to an alternate cold-storage site",
+      "covers": [
+        "medicine",
+        "pharmacy"
+      ],
+      "minutes": 25,
+      "cost_units": 22,
+      "reason": "Protect temperature-sensitive stock and restore pharmacy distribution."
+    },
+    {
+      "id": "warming_centres",
+      "action": "Open community warming centres",
+      "covers": [
+        "heating",
+        "shelter"
+      ],
+      "minutes": 20,
+      "cost_units": 18,
+      "reason": "Provide temporary warmth and safe shelter for vulnerable residents."
+    },
+    {
+      "id": "water_tanker",
+      "action": "Deploy emergency water tankers",
+      "covers": [
+        "water"
+      ],
+      "minutes": 40,
+      "cost_units": 24,
+      "reason": "Maintain access to safe water while treatment and pumping are disrupted."
+    },
+    {
+      "id": "comms_satellite",
+      "action": "Activate satellite emergency communications",
+      "covers": [
+        "comms",
+        "emergency"
+      ],
+      "minutes": 15,
+      "cost_units": 16,
+      "reason": "Restore emergency coordination through an independent communications path."
+    },
+    {
+      "id": "food_route",
+      "action": "Reroute food through an alternate distribution hub",
+      "covers": [
+        "food"
+      ],
+      "minutes": 30,
+      "cost_units": 20,
+      "reason": "Protect food inventory and maintain distribution through an alternate hub."
+    }
+  ]
+}
