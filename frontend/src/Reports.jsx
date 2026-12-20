@@ -1,5 +1,5 @@
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Activity,
   AlertTriangle,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import "./Reports.css";
+import { API_BASE_URL } from "./config";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -92,7 +93,11 @@ export default function Reports({
     []
   );
 
-  const exportJson = () => {
+  const [uploading, setUploading] = useState(false);
+  const [storageMessage, setStorageMessage] = useState("");
+  const [storageError, setStorageError] = useState("");
+
+  const createJsonContent = () => {
     const report = {
       project: "WinterPulse",
       report_type: "Winter Infrastructure Resilience Report",
@@ -111,14 +116,10 @@ export default function Reports({
       incident_history: incidents
     };
 
-    downloadFile(
-      JSON.stringify(report, null, 2),
-      "WinterPulse-Operational-Report.json",
-      "application/json"
-    );
+    return JSON.stringify(report, null, 2);
   };
 
-  const exportCsv = () => {
+  const createCsvContent = () => {
     const columns = [
       "Incident ID",
       "Failed Component ID",
@@ -149,11 +150,77 @@ export default function Reports({
     const csv = [
       columns.map(csvCell).join(","),
       ...rows.map(row => row.map(csvCell).join(","))
-    ].join("\n");
+    ].join("\\n");
 
+    return "\\uFEFF" + csv;
+  };
+
+  const exportJson = () => {
     downloadFile(
-      "\uFEFF" + csv,
+      createJsonContent(),
+      "WinterPulse-Operational-Report.json",
+      "application/json"
+    );
+  };
+
+  const exportCsv = () => {
+    downloadFile(
+      createCsvContent(),
       "WinterPulse-Incident-History.csv",
+      "text/csv;charset=utf-8"
+    );
+  };
+
+  const uploadToStorage = async (filename, content, contentType) => {
+    setUploading(true);
+    setStorageMessage("");
+    setStorageError("");
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/reports/upload`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          filename,
+          content_type: contentType,
+          content
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.detail || `Upload failed (${response.status})`);
+      }
+
+      setStorageMessage(
+        `Uploaded ${result.key} to bucket ${result.bucket} (${result.storage}).`
+      );
+    } catch (error) {
+      setStorageError(
+        error.message || "Could not upload the report to LocalStack S3."
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const uploadJson = () => {
+    uploadToStorage(
+      "WinterPulse-Operational-Report.json",
+      createJsonContent(),
+      "application/json"
+    );
+  };
+
+  const uploadCsv = () => {
+    if (!incidents.length) return;
+
+    uploadToStorage(
+      "WinterPulse-Incident-History.csv",
+      createCsvContent(),
       "text/csv;charset=utf-8"
     );
   };
@@ -365,7 +432,7 @@ ${incidentHtml}
 </div>
 
 <footer>
-  WinterPulse · Winter Infrastructure Resilience Platform · Demonstration Report
+  WinterPulse ┬À Winter Infrastructure Resilience Platform ┬À Demonstration Report
 </footer>
 </div>
 </body>
@@ -408,7 +475,7 @@ ${incidentHtml}
         <article>
           <Activity />
           <span>Initial risk</span>
-          <strong>{analysis?.total_risk_score ?? "—"}</strong>
+          <strong>{analysis?.total_risk_score ?? "ÔÇö"}</strong>
         </article>
 
         <article>
@@ -466,7 +533,16 @@ ${incidentHtml}
             <Download size={15} />
             Export JSON
           </button>
-          <small>Machine-readable report.</small>
+          <button
+  type="button"
+  className="secondary-button"
+  onClick={uploadJson}
+  disabled={uploading}
+>
+            <Database size={15} />
+            {uploading ? "Uploading..." : "Upload JSON to S3"}
+          </button>
+          <small>Machine-readable report. S3 upload uses your LocalStack instance.</small>
         </article>
 
         <article className="surface report-export-card">
@@ -486,9 +562,29 @@ ${incidentHtml}
             <Download size={15} />
             Export incident CSV
           </button>
-          <small>Spreadsheet-compatible CSV file.</small>
+          <button
+  type="button"
+  className="secondary-button"
+  onClick={uploadCsv}
+  disabled={!incidents.length || uploading}
+>
+            <Database size={15} />
+            {uploading ? "Uploading..." : "Upload CSV to S3"}
+          </button>
+          <small>Spreadsheet-compatible CSV. Upload stores the file in LocalStack S3.</small>
         </article>
       </section>
+
+      {(storageMessage || storageError) && (
+        <div
+          role="status"
+          className="disclaimer"
+          style={{ marginTop: "16px" }}
+        >
+          {storageMessage && <p>{storageMessage}</p>}
+          {storageError && <p>{storageError}</p>}
+        </div>
+      )}
 
       <section className="surface report-history">
         <div className="section-head">
@@ -524,7 +620,7 @@ ${incidentHtml}
                       <small>{item.failed_id}</small>
                     </td>
                     <td>
-                      {item.risk} · {item.risk_level}
+                      {item.risk} ┬À {item.risk_level}
                     </td>
                     <td>{item.affected_count}</td>
                     <td>

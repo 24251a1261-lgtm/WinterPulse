@@ -1,6 +1,8 @@
 
 from typing import Literal
-
+from pathlib import Path
+from pydantic import BaseModel, Field
+from services.s3_storage import upload_report
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -54,9 +56,12 @@ app.add_middleware(
 # REQUEST MODELS
 # --------------------------------------------------
 
+class ReportUploadRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=150)
+    content_type: str
+    content: str = Field(max_length=5_000_000)
 class SimulationRequest(BaseModel):
     action_ids: list[str] = Field(min_length=1)
-
 
 class MultiFailureRequest(BaseModel):
     failed_ids: list[str] = Field(min_length=2)
@@ -328,3 +333,37 @@ def remove_incident(incident_id: str):
         "message": "Incident deleted successfully.",
         "incident_id": incident_id
     }
+@app.post("/reports/upload")
+def upload_report_to_storage(request: ReportUploadRequest):
+    filename = Path(request.filename).name
+
+    if not filename.lower().endswith((".json", ".csv")):
+        raise HTTPException(
+            status_code=400,
+            detail="Only JSON and CSV reports are allowed"
+        )
+
+    allowed_types = {
+        ".json": "application/json",
+        ".csv": "text/csv"
+    }
+
+    extension = Path(filename).suffix.lower()
+
+    if request.content_type.split(";")[0].strip() != allowed_types[extension]:
+        raise HTTPException(
+            status_code=400,
+            detail="Content type does not match the file extension"
+        )
+
+    try:
+        return upload_report(
+            filename=filename,
+            content=request.content,
+            content_type=request.content_type
+        )
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail=f"Report storage upload failed: {str(exc)}"
+        )
